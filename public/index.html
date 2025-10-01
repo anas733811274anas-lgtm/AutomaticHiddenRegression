@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>تطبيق الدردشة المتقدم</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+    <meta charset="UTF-8">
+    <style>
+        /* التنسيق الأساسي */
+        body { 
+            margin: 0; 
+            padding: 0; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background-color: #f0f2f5; 
+            display: flex; 
+            height: 100vh; 
+            overflow: hidden; 
+            direction: rtl; /* دعم اللغة العربية من اليمين لليسار */
+            text-align: right;
+        }
+
+        /* شاشة تسجيل الدخول */
+        #login-form { 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: #ffffff; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            z-index: 100; 
+            flex-direction: column; 
+            padding: 20px;
+        }
+        #login-form input { 
+            padding: 10px; 
+            border: 1px solid #ccc; 
+            border-radius: 5px; 
+            margin-bottom: 10px; 
+            width: 250px; 
+            text-align: right; /* محاذاة النص لليمين */
+        }
+        #login-form button { 
+            padding: 10px 20px; 
+            border: none; 
+            background-color: #007bff; 
+            color: white; 
+            border-radius: 5px; 
+            cursor: pointer; 
+        }
+
+        /* حاوية الدردشة الرئيسية */
+        #chat-container { 
+            display: none; 
+            width: 100%; 
+            height: 100%; 
+        }
+
+        /* قائمة المستخدمين (على اليسار في التخطيط RTL) */
+        #user-list-area { 
+            width: 250px; 
+            background-color: #343a40; 
+            color: white; 
+            padding: 10px; 
+            overflow-y: auto; 
+            flex-shrink: 0; 
+            order: 2; /* وضعها على اليسار في تخطيط RTL */
+            text-align: right;
+        }
+        #user-list-area h4 { 
+            margin-top: 0; 
+            color: #adb5bd; 
+        }
+        #user-list-area ul { 
+            list-style: none; 
+            padding: 0; 
+        }
+        #user-list-area ul li { 
+            padding: 8px 0; 
+            border-bottom: 1px solid #495057; 
+            display: flex; 
+            justify-content: space-between; /* توزيع الاسم والنقاط */
+            font-size: 0.9em; 
+        }
+        /* ألوان أدوار المستخدمين */
+        .user-role-admin { color: #ffc107; font-weight: bold; }
+        .user-role-user { color: #adb5bd; }
+
+        /* منطقة الرسائل */
+        #messages-area { 
+            flex-grow: 1; 
+            display: flex; 
+            flex-direction: column; 
+            order: 1; /* وضعها على اليمين في تخطيط RTL */
+        }
+        #messages { 
+            list-style-type: none; 
+            margin: 0; 
+            padding: 10px; 
+            overflow-y: auto; 
+            flex-grow: 1; 
+            background-color: #e9ecef; 
+            display: flex; /* لتمكين الترتيب المرن للرسائل */
+            flex-direction: column; 
+        }
+
+        /* تنسيق الرسائل */
+        .message-item { 
+            padding: 8px 12px; 
+            margin-bottom: 5px; 
+            border-radius: 8px; 
+            max-width: 70%; 
+            word-wrap: break-word; 
+            text-align: right;
+        }
+        .system-msg { 
+            background: #ffc107; 
+            color: #333; 
+            text-align: center; 
+            font-size: 0.9em; 
+            margin: 5px auto; 
+        }
+        .user-msg { 
+            background-color: #007bff; 
+            color: white; 
+            align-self: flex-end; /* رسائل المستخدم على اليمين */
+        }
+        .other-msg { 
+            background-color: #6c757d; 
+            color: white; 
+            align-self: flex-start; /* رسائل الآخرين على اليسار */
+        }
+        .msg-info { 
+            font-size: 0.7em; 
+            opacity: 0.8; 
+            margin-top: 2px; 
+        }
+        .msg-role { 
+            font-weight: bold; 
+            margin-left: 5px; /* مسافة يسار الدور */
+        }
+
+        /* نموذج الإرسال */
+        #form { 
+            background: #ffffff; 
+            padding: 10px; 
+            display: flex; 
+            border-top: 1px solid #dee2e6; 
+            flex-shrink: 0; 
+        }
+        #input { 
+            border: 1px solid #ced4da; 
+            padding: 10px; 
+            flex-grow: 1; 
+            border-radius: 5px; 
+            margin-left: 10px; /* مسافة يسار الإدخال */
+            text-align: right; /* محاذاة النص لليمين */
+        }
+        #form button { 
+            border: none; 
+            padding: 10px 20px; 
+            background-color: #28a745; 
+            color: white; 
+            border-radius: 5px; 
+            cursor: pointer; 
+        }
+
+        /* استجابة الشاشات الصغيرة (يخفي قائمة المستخدمين على الهاتف) */
+        @media (max-width: 768px) {
+            #user-list-area { display: none; } 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-form">
+        <h2>أهلاً بك في الدردشة المتقدمة!</h2>
+        <input id="username-input" placeholder="أدخل اسم المستخدم..." autocomplete="off" required>
+        <input type="password" id="password-input" placeholder="كلمة مرور الأدمن (اختياري)" autocomplete="off">
+        <button onclick="login()">دخول</button>
+        <p style="font-size: 0.8em; color: gray; margin-top: 15px;">للدخول كـ **أدمن** استخدم كلمة مرور: `admin_secret_key`</p>
+    </div>
+
+    <div id="chat-container">
+        <div id="user-list-area">
+            <h4>المتصلون حالياً (<span id="user-count">0</span>):</h4>
+            <ul id="users"></ul>
+        </div>
+
+        <div id="messages-area">
+            <ul id="messages"></ul>
+            <form id="form">
+                <input id="input" autocomplete="off" placeholder="اكتب رسالتك أو أمر الأدمن..." />
+                <button>إرسال</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="/socket.io/socket.io.js"></script> 
+    <script>
+        const socket = io(); 
+        const loginForm = document.getElementById('login-form');
+        const usernameInput = document.getElementById('username-input');
+        const passwordInput = document.getElementById('password-input');
+        const chatContainer = document.getElementById('chat-container');
+        const form = document.getElementById('form');
+        const input = document.getElementById('input');
+        const messages = document.getElementById('messages');
+        const userList = document.getElementById('users');
+        const userCount = document.getElementById('user-count');
+        let currentUserData = {}; 
+
+        // دالة لعرض رسالة في قائمة الرسائل
+        function displayMessage(msg) {
+            const item = document.createElement('li');
+            item.classList.add('message-item');
+
+            if (msg.role === 'System') {
+                // رسائل النظام تظهر في المنتصف بخلفية صفراء
+                item.classList.add('system-msg');
+                item.textContent = msg.text;
+            } else {
+                // رسائل المستخدمين العاديين
+                const isCurrentUser = msg.user === currentUserData.username;
+                item.classList.add(isCurrentUser ? 'user-msg' : 'other-msg');
+
+                // تحديد لون الدور
+                let roleClass = 'user-role-user';
+                if (msg.role === 'Admin') roleClass = 'user-role-admin';
+
+                // تنسيق محتوى الرسالة (مع الدور والنقاط)
+                item.innerHTML = `
+                    <span class="${roleClass} msg-role">[${msg.role}]</span>
+                    <strong>${msg.user}</strong> 
+                    <span class="msg-info"> | نقاط: ${msg.points} | ${msg.timestamp}</span>
+                    <br>${msg.text}
+                `;
+            }
+
+            messages.appendChild(item);
+            messages.scrollTop = messages.scrollHeight; // التمرير للأسفل تلقائياً
+        }
+
+        // === 1. الدخول والتسجيل ===
+        window.login = function() {
+            const username = usernameInput.value.trim();
+            const password = passwordInput.value;
+
+            if (username) {
+                // إخفاء شاشة الدخول وعرض الدردشة
+                loginForm.style.display = 'none';
+                chatContainer.style.display = 'flex';
+
+                // إرسال بيانات المستخدم إلى الخادم
+                socket.emit('user join', { username: username, password: password });
+            }
+        };
+
+        // === 2. إرسال الرسائل والأوامر ===
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const text = input.value.trim();
+            if (!text) return;
+
+            // إذا كان المستخدم أدمن، نتحقق من أوامر الأدمن أولاً
+            if (currentUserData.role === 'Admin' && text.startsWith('/')) {
+                const command = text.substring(1).toLowerCase(); // إزالة علامة /
+                socket.emit('admin command', command);
+            } else {
+                // إرسال رسالة عادية
+                socket.emit('chat message', text);
+            }
+            input.value = ''; 
+        });
+
+        // === 3. استقبال البيانات من الخادم ===
+
+        // استقبال البيانات الشخصية (التي تحدد دور المستخدم)
+        socket.on('personal data', function(data) {
+            currentUserData = data;
+            document.title = `دردشة - ${data.username} (${data.role})`;
+            if (data.role === 'Admin') {
+                input.placeholder = "اكتب رسالتك أو أمر الأدمن (/clear)...";
+            }
+        });
+
+        // استقبال الرسائل الجديدة
+        socket.on('chat message', function(msg) {
+            displayMessage(msg);
+        });
+
+        // استقبال رسائل النظام الخاصة (مثل تأكيد دخول الأدمن)
+        socket.on('system message', function(msg) {
+            alert(msg.text); // يمكن تغييرها لعرض أفضل في المستقبل
+        });
+
+        // مسح الشات (أمر من الأدمن)
+        socket.on('clear chat', function() {
+            messages.innerHTML = '';
+        });
+
+        // استقبال سجل الرسائل (لتظهر الرسائل السابقة)
+        socket.on('history', function(history) {
+            history.forEach(msg => displayMessage(msg));
+        });
+
+        // تحديث قائمة المستخدمين المتصلين
+        socket.on('users update', function(users) {
+            userList.innerHTML = ''; 
+            userCount.textContent = users.length;
+            users.forEach(user => {
+                const item = document.createElement('li');
+                // تحديد دور المستخدم للعرض
+                let roleClass = 'user-role-user';
+                if (user.role === 'Admin') roleClass = 'user-role-admin';
+
+                item.innerHTML = `
+                    <span class="${roleClass}">${user.username} (${user.role})</span>
+                    <span>نقاط: ${user.points}</span>
+                `;
+                userList.appendChild(item);
+            });
+        });
+
+    </script>
+</body>
+</html>
