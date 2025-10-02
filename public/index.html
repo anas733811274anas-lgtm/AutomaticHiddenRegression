@@ -1,412 +1,51 @@
 <!DOCTYPE html>
 <html>
 <head>
-    <title>حِـوار | منصة التواصل العربي المتقدم</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"> 
+    <title>حِـوار | غرفة الدردشة</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta charset="UTF-8">
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;700&display=swap" rel="stylesheet">
+    <script src="/socket.io/socket.io.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght=400;700&display=swap" rel="stylesheet">
     <style>
-        /* الخطوط الأساسية والـ Reset */
-        body { 
-            margin: 0; 
-            padding: 0; 
-            font-family: 'Cairo', sans-serif; 
-            direction: rtl; 
-            text-align: right;
-            height: 100vh; 
-            overflow: hidden; 
-            position: relative;
-            /* خلفية جذابة مع تأثير طفيف */
-            background-image: url('https://i.imgur.com/G5Zk3eE.jpg'); 
-            background-size: cover; 
-            background-position: center;
-        }
-        body::before { 
-            content: '';
-            position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background-color: rgba(0, 0, 0, 0.7); /* طبقة تعتيم سوداء */
-            z-index: 0;
+        /* التنسيق العام */
+        body {
+            font-family: 'Cairo', sans-serif; direction: rtl; text-align: right;
+            margin: 0; padding: 0; background-color: #f0f2f5; display: flex; height: 100vh;
+            overflow: hidden;
         }
 
-        /* حاوية الشاشة الرئيسية - توسيط العناصر */
-        #main-screen-container {
-            position: relative;
-            z-index: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            width: 100%;
-            height: 100%; /* لتوسيط المحتوى في المنتصف */
-            padding: 20px;
-            box-sizing: border-box;
-            color: white; 
+        /* شريط الأدوات العلوي */
+        #header {
+            background-color: #4dc2f8; color: white; padding: 10px 20px;
+            font-size: 1.5em; font-weight: 700; display: flex; justify-content: space-between;
+            align-items: center; box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+        #user-info { font-size: 0.7em; font-weight: 400; }
+        #logout-btn { background: none; border: 1px solid white; color: white; padding: 5px 10px; cursor: pointer; border-radius: 5px; transition: background-color 0.3s; }
+        #logout-btn:hover { background-color: rgba(255, 255, 255, 0.2); }
+
+        /* منطقة الدردشة الرئيسية */
+        #main-container {
+            display: flex; flex-grow: 1; overflow: hidden;
         }
 
-        /* عناوين جذابة */
-        .chat-title {
-            font-size: 3em;
-            font-weight: 700;
-            margin-bottom: 5px;
-            color: #4dc2f8; /* لون أزرق جذاب */
-            text-shadow: 0 0 10px rgba(0, 0, 0, 0.5);
-            animation: fadeInDown 1s ease-out; /* تأثير دخول */
+        /* قائمة المستخدمين (Sidebar) */
+        #users {
+            width: 250px; background: #ffffff; border-left: 1px solid #e0e0e0;
+            padding: 15px 0; overflow-y: auto; flex-shrink: 0;
+            box-shadow: -2px 0 5px rgba(0, 0, 0, 0.05);
         }
-        .chat-subtitle {
-            font-size: 1.3em;
-            text-align: center;
-            margin-bottom: 40px;
-            color: #e0e0e0;
-            max-width: 600px;
-            animation: fadeIn 1.5s ease-out;
+        #users h3 {
+            margin: 0 15px 15px; padding-bottom: 5px; border-bottom: 2px solid #4dc2f8;
+            color: #333; font-size: 1.1em;
         }
-
-        /* أزرار الدخول الحديثة */
-        .login-button {
-            width: 300px;
-            padding: 18px 20px;
-            margin-bottom: 12px;
-            border: none;
-            border-radius: 30px; /* زوايا مستديرة أكثر */
-            font-size: 1.1em;
-            font-weight: 700;
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: all 0.3s ease; /* تأثيرات أفضل */
-            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        #user-list li {
+            list-style: none; padding: 10px 15px; border-bottom: 1px solid #f0f0f0;
+            display: flex; justify-content: space-between; align-items: center;
+            font-size: 0.9em; transition: background-color 0.2s;
         }
-        .login-button:hover {
-            transform: translateY(-3px);
-            box-shadow: 0 6px 15px rgba(0,0,0,0.3);
-        }
-        .login-button img { 
-            width: 24px;
-            height: 24px;
-            margin-left: 10px; 
-            filter: invert(1); /* جعل الأيقونات بيضاء */
-        }
+        #user-list li:hover { background-color: #f9f9f9; }
 
-        .login-button.google {
-            background-color: #3b5998; /* لون فيسبوك/أزرق عميق */
-            color: white;
-        }
-
-        .login-button.members {
-            background-color: #00b894; /* أخضر فيروزي جذاب */
-            color: white;
-        }
-
-        .login-button.guest {
-            background-color: #ff7675; /* وردي خفيف */
-            color: white;
-        }
-
-        /* نافذة تسجيل الدخول المنبثقة */
-        #login-form { 
-            background: #ffffff; 
-            border-radius: 15px;
-            padding: 30px;
-            box-shadow: 0 8px 30px rgba(0,0,0,0.3);
-            position: fixed; 
-            top: 50%; 
-            left: 50%; 
-            transform: translate(-50%, -50%); 
-            z-index: 101; 
-            display: none; 
-            flex-direction: column; 
-            width: 350px;
-            max-width: 90%;
-            box-sizing: border-box;
-            animation: zoomIn 0.3s ease-out;
-        }
-        #login-form input { 
-            padding: 12px; 
-            border: 1px solid #ddd; 
-            border-radius: 8px; 
-            margin-bottom: 15px; 
-        }
-        #login-form button { 
-            background-color: #4dc2f8; 
-            border-radius: 30px;
-            font-weight: 700;
-        }
-        #login-form button:hover { background-color: #35aae8; }
-
-        /* واجهة الدردشة */
-        #chat-container { 
-            display: none; 
-            width: 100%; 
-            height: 100%; 
-            position: relative;
-            z-index: 1; 
-            background-color: #f7f7f7; /* خلفية فاتحة للدردشة */
-        }
-
-        /* قائمة المستخدمين الجانبية */
-        #user-list-area { 
-            width: 280px; /* أوسع قليلاً */
-            background-color: #ffffff; /* أبيض ناصع */
-            color: #333; 
-            box-shadow: -2px 0 5px rgba(0,0,0,0.05);
-            /* باقي التنسيقات... */
-        }
-        .user-role-admin { color: #e74c3c; font-weight: bold; } /* أحمر فاتح */
-        .user-role-user { color: #3498db; } /* أزرق */
-
-        /* منطقة الرسائل */
-        #messages-area { 
-            background-color: #f7f7f7; /* خلفية الرسائل */
-        }
-
-        /* تنسيق فقاعات الرسائل (مثل واتساب/تليجرام) */
-        .message-item { 
-            padding: 10px 14px; 
-            margin-bottom: 8px; 
-            border-radius: 18px 18px 18px 6px; /* زوايا محددة */
-            max-width: 65%; 
-            box-shadow: 0 1px 1px rgba(0,0,0,0.1);
-            line-height: 1.4;
-            color: #333;
-        }
-        .user-msg { 
-            background-color: #dcf8c6; /* أخضر فاتح (المرسل) */
-            align-self: flex-end; 
-            border-radius: 18px 6px 18px 18px; /* تغيير الزوايا */
-        }
-        .other-msg { 
-            background-color: #ffffff; /* أبيض (المستلم) */
-            align-self: flex-start; 
-        }
-        .msg-info { 
-            font-size: 0.75em; 
-            opacity: 0.7; 
-            margin-top: 3px; 
-            display: block;
-        }
-
-        /* نموذج الإرسال */
-        #form { 
-            background: #ffffff; 
-            padding: 10px; 
-            border-top: 1px solid #eee; 
-            box-shadow: 0 -2px 5px rgba(0,0,0,0.05);
-        }
-        #form button { 
-            background-color: #4dc2f8; /* زر إرسال بلون جذاب */
-        }
-
-        /* الرسوم المتحركة */
-        @keyframes fadeInDown {
-            from { opacity: 0; transform: translateY(-20px); }
-            to { opacity: 1; transform: translateY(0); }
-        }
-        @keyframes fadeIn {
-            from { opacity: 0; }
-            to { opacity: 1; }
-        }
-        @keyframes zoomIn {
-            from { opacity: 0; transform: translate(-50%, -50%) scale(0.8); }
-            to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
-        }
-
-        /* استجابة الشاشات الصغيرة */
-        @media (max-width: 768px) {
-            #user-list-area { display: none; } 
-            .login-button { width: 90%; }
-        }
-    </style>
-</head>
-<body>
-
-    <div id="main-screen-container">
-        <h1 class="chat-title">حِـوار</h1>
-        <p class="chat-subtitle">
-            منصة التواصل العربي المتقدمة. انطلق في محادثات فورية بجودة عالية وتجربة مستخدم فريدة.
-        </p>
-
-        <div style="height: 30px;"></div> 
-
-        <button class="login-button google" onclick="alert('الدخول بواسطة منصات التواصل غير مفعل حالياً')">
-            الدخول بواسطة حساب خارجي 
-            <img src="https://img.icons8.com/color/48/000000/google-logo.png" alt="Icon">
-        </button>
-        <button class="login-button members" onclick="openLoginForm()">
-            دخول الأعضاء
-            <img src="https://img.icons8.com/ios-filled/50/ffffff/user-male-circle.png" alt="Member Icon">
-        </button>
-        <button class="login-button guest" onclick="openLoginFormAsGuest()">
-            دخول فوري / كضيف
-            <img src="https://img.icons8.com/ios-filled/50/ffffff/guest-male.png" alt="Guest Icon">
-        </button>
-        <p style="font-size: 0.9em; color: rgba(255,255,255,0.7); margin-top: 40px;">
-            حِـوار: تجربة تفاعلية تليق بالمستخدم العربي.
-        </p>
-    </div>
-
-
-    <div id="overlay" onclick="closeLoginForm()"></div>
-    <div id="login-form">
-        <span class="close-btn" onclick="closeLoginForm()">&times;</span>
-        <h2>تسجيل الدخول إلى حِـوار</h2>
-        <input id="username-input" placeholder="اسم المستخدم (من فضلك اختر اسماً لائقاً)" autocomplete="off" required>
-        <input type="password" id="password-input" placeholder="كلمة مرور الأدمن (اختياري)" autocomplete="off">
-        <button onclick="login()">دخول</button>
-        <p style="font-size: 0.8em; color: #777; margin-top: 15px;">للدخول كـ **أدمن**، كلمة المرور هي: `admin_secret_key`</p>
-    </div>
-
-
-    <div id="chat-container">
-        <div id="user-list-area">
-            <h4>المتصلون حالياً (<span id="user-count">0</span>):</h4>
-            <ul id="users"></ul>
-        </div>
-
-        <div id="messages-area">
-            <ul id="messages"></ul>
-            <form id="form">
-                <input id="input" autocomplete="off" placeholder="اكتب رسالتك... أو استخدم أمر الأدمن /clear" />
-                <button>إرسال</button>
-            </form>
-        </div>
-    </div>
-
-    <script src="/socket.io/socket.io.js"></script> 
-    <script>
-        const socket = io(); 
-        const mainScreenContainer = document.getElementById('main-screen-container');
-        const loginForm = document.getElementById('login-form');
-        const overlay = document.getElementById('overlay');
-        const usernameInput = document.getElementById('username-input');
-        const passwordInput = document.getElementById('password-input');
-        const chatContainer = document.getElementById('chat-container');
-        const form = document.getElementById('form');
-        const input = document.getElementById('input');
-        const messages = document.getElementById('messages');
-        const userList = document.getElementById('users');
-        const userCount = document.getElementById('user-count');
-        let currentUserData = {}; 
-
-        function openLoginForm() {
-            loginForm.style.display = 'flex';
-            overlay.style.display = 'block';
-            usernameInput.value = ''; 
-            passwordInput.value = ''; 
-        }
-
-        function openLoginFormAsGuest() {
-            usernameInput.value = 'ضيف_' + Math.floor(Math.random() * 1000); 
-            passwordInput.value = ''; 
-            login(); 
-        }
-
-        function closeLoginForm() {
-            loginForm.style.display = 'none';
-            overlay.style.display = 'none';
-        }
-
-        function displayMessage(msg) {
-            const item = document.createElement('li');
-            item.classList.add('message-item');
-
-            if (msg.role === 'System') {
-                item.classList.add('system-msg');
-                item.textContent = msg.text;
-            } else {
-                const isCurrentUser = msg.user === currentUserData.username;
-                item.classList.add(isCurrentUser ? 'user-msg' : 'other-msg');
-
-                let roleClass = 'user-role-user';
-                if (msg.role === 'Admin') roleClass = 'user-role-admin';
-
-                item.innerHTML = `
-                    <span class="${roleClass} msg-role">[${msg.role}]</span>
-                    <strong>${msg.user}</strong> 
-                    <span class="msg-info"> | نقاط: ${msg.points} | ${msg.timestamp}</span>
-                    <br>${msg.text}
-                `;
-            }
-
-            messages.appendChild(item);
-            messages.scrollTop = messages.scrollHeight; 
-        }
-
-        window.login = function() {
-            const username = usernameInput.value.trim();
-            const password = passwordInput.value;
-
-            if (username.length < 3) {
-                 alert('الرجاء إدخال اسم مستخدم لا يقل عن 3 أحرف.');
-                 return;
-            }
-
-            if (username) {
-                mainScreenContainer.style.display = 'none'; 
-                loginForm.style.display = 'none';
-                overlay.style.display = 'none';
-                chatContainer.style.display = 'flex'; 
-
-                socket.emit('user join', { username: username, password: password });
-            }
-        };
-
-        form.addEventListener('submit', function(e) {
-            e.preventDefault();
-            const text = input.value.trim();
-            if (!text) return;
-
-            if (currentUserData.role === 'Admin' && text.startsWith('/')) {
-                const command = text.substring(1).toLowerCase(); 
-                socket.emit('admin command', command);
-            } else {
-                socket.emit('chat message', text);
-            }
-            input.value = ''; 
-        });
-
-        socket.on('personal data', function(data) {
-            currentUserData = data;
-            document.title = `حِـوار - ${data.username} (${data.role})`;
-            if (data.role === 'Admin') {
-                input.placeholder = "اكتب رسالتك... أو استخدم أمر الأدمن /clear";
-            }
-        });
-
-        socket.on('chat message', function(msg) {
-            displayMessage(msg);
-        });
-
-        socket.on('system message', function(msg) {
-            // يمكن استخدام تنبيهات أجمل
-            console.log(msg.text);
-        });
-
-        socket.on('clear chat', function() {
-            messages.innerHTML = '';
-        });
-
-        socket.on('history', function(history) {
-            history.forEach(msg => displayMessage(msg));
-        });
-
-        socket.on('users update', function(users) {
-            userList.innerHTML = ''; 
-            userCount.textContent = users.length;
-            users.forEach(user => {
-                const item = document.createElement('li');
-                let roleClass = 'user-role-user';
-                if (user.role === 'Admin') roleClass = 'user-role-admin';
-
-                item.innerHTML = `
-                    <span class="${roleClass}">${user.username} (${user.role})</span>
-                    <span>نقاط: ${user.points}</span>
-                `;
-                userList.appendChild(item);
-            });
-        });
-
-    </script>
-</body>
-</html>
+        /* تنسيق الدور في القائمة (محدث) */
+        .user-role { font-weight: 700; margin-left: 5px; }
+        .user
